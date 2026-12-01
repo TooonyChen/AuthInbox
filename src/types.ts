@@ -1,6 +1,4 @@
-// "decision" = System One API 的 decision model (Workers AI Clef 等): 不生成文本,
-// 只对预定义答案空间打概率。见 classify.ts。
-export type ApiFormat = "openai" | "responses" | "anthropic" | "decision";
+export type ApiFormat = "openai" | "responses" | "anthropic";
 
 export interface ProviderConfig {
   baseUrl: string;

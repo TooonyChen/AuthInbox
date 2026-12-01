@@ -63,12 +63,6 @@ function getHeader(headers: string, name: string): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
-// 原始邮件顶层头部里取一个头 (未做 RFC2047 解码)
-export function getTopHeader(rawEmail: string, name: string): string | null {
-  const end = rawEmail.search(/\r?\n\r?\n/);
-  return getHeader(end === -1 ? rawEmail : rawEmail.slice(0, end), name);
-}
-
 function getCharset(contentType: string | null): string {
   return contentType?.match(/;\s*charset="?([^";\r\n]+)"?/i)?.[1] ?? "utf-8";
 }

@@ -181,14 +181,13 @@ flowchart LR
 
    `FrontEndAdminID` / `FrontEndAdminPassword` 已不再使用。用户存储在 D1 的 `users` 表里；首次部署后通过登录页创建第一个 admin。
 
-   **`AI_API_FORMAT`** 四选一：
+   **`AI_API_FORMAT`** 三选一：
 
    | 值 | 实际请求路径 | 适用提供商 |
    |---|---|---|
    | `openai` | `/v1/chat/completions` | OpenAI、Gemini（OpenAI 兼容）、DeepSeek、Groq、Mistral 等 |
    | `responses` | `/v1/responses` | OpenAI Responses API |
    | `anthropic` | `/v1/messages` | Anthropic Claude 直连 |
-   | `decision` | `/<AI_MODEL>` | System One API 的 decision model（Cloudflare Workers AI Clef） |
 
    **常用 `AI_BASE_URL`：**
    ```
@@ -198,15 +197,6 @@ flowchart LR
    DeepSeek:              https://api.deepseek.com
    Groq:                  https://api.groq.com/openai
    ```
-
-   **Decision model（可选）**。[Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) 这类 decision model 不生成文本，只给预先定义的答案打概率，所以比 LLM 便宜、快得多。Auth Inbox 先用正则找出候选验证码和链接，再让模型在候选里选；组织名和主题取自 `From` / `Subject` 头，不由模型生成。
-   ```toml
-   AI_BASE_URL    = "https://api.cloudflare.com/client/v4/accounts/<账户ID>/ai/run"
-   AI_API_KEY     = "<带 Workers AI 权限的 Cloudflare API Token>"
-   AI_API_FORMAT  = "decision"
-   AI_MODEL       = "@cf/cloudflare/clef-flash"   # 或 @cf/cloudflare/clef
-   ```
-   候选正则漏掉的码或密码在这条路径上无法提取（例如前面没有 "password:" 之类标签、又是纯小写单词的密码）。如果希望 decision model 调用失败时有兜底，可以把一个 LLM 配成备用模型。
 
    **备用模型（可选）**，主模型失败重试 3 次后触发：
    ```toml

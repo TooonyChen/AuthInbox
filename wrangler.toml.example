@@ -65,15 +65,7 @@ AI_API_FORMAT = "openai"
 #   openai     — POST /v1/chat/completions  (OpenAI, Gemini compat, DeepSeek, Groq, etc.)
 #   responses  — POST /v1/responses         (OpenAI Responses API)
 #   anthropic  — POST /v1/messages          (Anthropic Claude direct)
-#   decision   — POST <AI_BASE_URL>/<AI_MODEL> (decision models, e.g. Workers AI Clef)
-# 请求格式，四选一：openai | responses | anthropic | decision
-#
-# Decision model example (cheaper and faster than an LLM; see README):
-# Decision model 示例（比 LLM 便宜、更快，详见 README）：
-#   AI_BASE_URL   = "https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/run"
-#   AI_API_KEY    = "<Cloudflare API token with Workers AI permission>"
-#   AI_API_FORMAT = "decision"
-#   AI_MODEL      = "@cf/cloudflare/clef-flash"
+# 请求格式，三选一：openai | responses | anthropic
 
 AI_MODEL = "gemini-2.0-flash"
 # Model ID to use, e.g. "gpt-4o-mini", "gemini-2.0-flash", "claude-3-5-haiku-20241022"

@@ -64,7 +64,7 @@ pnpm run dev
 
 ## AI Provider Configuration
 
-The AI layer uses a single unified function `callProvider(config: ProviderConfig, input)` in `src/services/classify.ts`. All provider-specific logic is contained there — do not add new per-provider methods. `input` is a prompt string for the LLM formats and a `DecisionRequest` (`state` + typed `questions`) for the `decision` format; `classifyWithProvider()` picks the path and returns the same `ExtractedMail` for both. The extraction prompt also assigns a `category` (`login_code` | `registration` | `password_reset` | `account_security` | `payment` | `other`); invalid output coerces to `other`.
+The AI layer uses a single unified function `callProvider(config: ProviderConfig, prompt)` in `src/services/classify.ts`. All provider-specific logic is contained there — do not add new per-provider methods. The extraction prompt also assigns a `category` (`login_code` | `registration` | `password_reset` | `account_security` | `payment` | `other`); invalid output coerces to `other`.
 
 **Env vars (set in `wrangler.toml` `[vars]` or as Cloudflare Secrets):**
 
@@ -72,7 +72,7 @@ The AI layer uses a single unified function `callProvider(config: ProviderConfig
 |---|---|---|
 | `AI_BASE_URL` | ✅ | Provider base URL, no trailing slash |
 | `AI_API_KEY` | ✅ | API key (use Secret in production) |
-| `AI_API_FORMAT` | ✅ | `openai` \| `responses` \| `anthropic` \| `decision` |
+| `AI_API_FORMAT` | ✅ | `openai` \| `responses` \| `anthropic` |
 | `AI_MODEL` | ✅ | Model ID |
 | `JWT_SECRET` | ✅ (Secret) | Session JWT signing key |
 | `AI_FALLBACK_BASE_URL` | optional | Fallback provider base URL |
@@ -87,9 +87,6 @@ Fallback is only active when all four `AI_FALLBACK_*` vars are set. Primary retr
 - `openai` → `POST /v1/chat/completions` (OpenAI, Gemini OpenAI-compat, DeepSeek, Groq, …)
 - `responses` → `POST /v1/responses` (OpenAI Responses API)
 - `anthropic` → `POST /v1/messages` (Anthropic Claude direct; sends `anthropic-version: 2023-06-01`, `max_tokens: 1024`)
-- `decision` → `POST <AI_BASE_URL>/<AI_MODEL>` when the model ID starts with `@` (Workers AI: base `https://api.cloudflare.com/client/v4/accounts/<id>/ai/run`, model `@cf/cloudflare/clef-flash`), otherwise `POST <AI_BASE_URL>`. Body is `{ model, state, questions }` (System One API); the response's `answers` are read from `result` or the top level.
-
-**Decision path:** the model returns probabilities only, so `extractCandidates()` enumerates code and link candidates by regex, `buildDecisionRequest()` asks `has_code` (noul), `category`, `code` and `link` (choice over candidates + `none`), and `interpretDecision()` maps the chosen option ids back to values. `title` / `topic` come from the `From` / `Subject` headers. A mail with no candidates returns `codeExist: 0` without a call.
 
 ## Coding Style
 

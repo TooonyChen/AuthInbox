@@ -186,7 +186,6 @@ flowchart LR
    | `openai` | `/v1/chat/completions` | OpenAI, Gemini (OpenAI-compat), DeepSeek, Groq, Mistral, … |
    | `responses` | `/v1/responses` | OpenAI Responses API |
    | `anthropic` | `/v1/messages` | Anthropic Claude direct |
-   | `decision` | `/<AI_MODEL>` | Decision models over the System One API (Cloudflare Workers AI Clef) |
 
    **Common `AI_BASE_URL` values:**
    ```
@@ -196,15 +195,6 @@ flowchart LR
    DeepSeek:              https://api.deepseek.com
    Groq:                  https://api.groq.com/openai
    ```
-
-   **Decision model (optional)**. A decision model such as [Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) generates no text; it scores a fixed set of answers, which makes it much cheaper and faster than an LLM. Auth Inbox finds candidate codes and links with regexes and lets the model pick among them; the organization and topic come from the `From` and `Subject` headers instead of being written by the model.
-   ```toml
-   AI_BASE_URL    = "https://api.cloudflare.com/client/v4/accounts/<account-id>/ai/run"
-   AI_API_KEY     = "<Cloudflare API token with Workers AI permission>"
-   AI_API_FORMAT  = "decision"
-   AI_MODEL       = "@cf/cloudflare/clef-flash"   # or @cf/cloudflare/clef
-   ```
-   A code or password the candidate regexes miss cannot be extracted on this path (for example a plain lowercase word used as a password with no "password:" label in front of it). Configure an LLM as the fallback provider if you want a second opinion when the decision model call fails.
 
    **Fallback provider (optional)**, used after the primary fails 3 retries:
    ```toml
