@@ -221,9 +221,29 @@ const URL_RE = /https?:\/\/[^\s<>"'\[\]()]+/gi;
 // 大写字母数字 token, 可带一个连字符 (G-123456, ABC-123)。小写混合码只走关键词模式。
 const TOKEN_RE = /(?<![A-Za-z0-9-])[A-Z0-9]+(?:-[A-Z0-9]+)?(?![A-Za-z0-9-])/g;
 const GROUPED_DIGITS_RE = /(?<![A-Za-z0-9-])\d{3}[ -]\d{3,4}(?![A-Za-z0-9-])/g;
-// "code: xxx" / "验证码为 xxx" / "password is xxx" —— 关键词后紧跟的 token (含临时密码)
+// "code: xxx" / "验证码为 xxx" / "password is xxx" —— 关键词后紧跟的 token (含临时密码,
+// 可带符号)。token 限定为 ASCII 可打印字符, 否则会吞掉紧跟其后的中文。
 const KEYWORD_RE =
-  /(?:code|password|passcode|pin|otp|验证码|驗證碼|校验码|校驗碼|动态码|密码|密碼|コード|パスワード|인증번호|비밀번호)\s*(?:is|are|为|為|是)?\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9-]{3,31})(?![A-Za-z0-9])/gi;
+  /(?:code|password|passcode|pin|otp|验证码|驗證碼|校验码|校驗碼|动态码|密码|密碼|コード|パスワード|인증번호|비밀번호)\s*(?:is|are|为|為|是)?\s*([:：])?\s*([\x21-\x7E]{4,64})/gi;
+// 任意位置的 ASCII token, 用来找不带标签的密码样字符串
+const ASCII_TOKEN_RE = /(?<![\x21-\x7E])[\x21-\x7E]{6,32}(?![\x21-\x7E])/g;
+
+// 去掉 token 两侧的引号/括号/句读, 返回剩余部分和左侧被去掉的长度
+function trimToken(raw: string): { token: string; offset: number } {
+  const offset = raw.length - raw.replace(/^[("'\[<«“]+/, "").length;
+  return { token: raw.slice(offset).replace(/[.,;:!?)"'\]>»”]+$/, ""), offset };
+}
+
+// 大小写+数字混合, 或带符号且含字母和数字: 像随机密码而不像普通单词。
+// 排除邮箱、路径、域名/版本号这类常见的非密码 token。
+function isPasswordLikeToken(token: string): boolean {
+  if (token.length < 6 || /[@/\\]|\.[A-Za-z]|\d\.\d/.test(token)) return false;
+  const lower = /[a-z]/.test(token);
+  const upper = /[A-Z]/.test(token);
+  const digit = /\d/.test(token);
+  const symbol = /[^A-Za-z0-9]/.test(token);
+  return digit && lower && (upper || symbol);
+}
 
 function snippet(text: string, start: number, end: number, before: number, after: number): string {
   return text
@@ -254,10 +274,17 @@ export function extractCandidates(content: string): MailCandidates {
   const text = content.replace(URL_RE, (url) => " ".repeat(url.length));
   const found: Array<{ index: number; value: string }> = [];
   for (const match of text.matchAll(KEYWORD_RE)) {
-    const token = match[1];
-    if (/\d/.test(token) || /^[A-Z]{4,10}$/.test(token)) {
-      found.push({ index: match.index + match[0].length - token.length, value: token });
+    const { token, offset } = trimToken(match[2]);
+    // 有数字、全大写短码, 或者关键词后有明确的冒号 ("password: correcthorse")
+    const accepted =
+      /\d/.test(token) || /^[A-Z]{4,10}$/.test(token) || (match[1] !== undefined && token.length >= 6);
+    if (token.length >= 4 && accepted) {
+      found.push({ index: match.index + match[0].length - match[2].length + offset, value: token });
     }
+  }
+  for (const match of text.matchAll(ASCII_TOKEN_RE)) {
+    const { token, offset } = trimToken(match[0]);
+    if (isPasswordLikeToken(token)) found.push({ index: match.index + offset, value: token });
   }
   for (const match of text.matchAll(GROUPED_DIGITS_RE)) {
     found.push({ index: match.index, value: match[0] });

@@ -204,7 +204,7 @@ flowchart LR
    AI_API_FORMAT  = "decision"
    AI_MODEL       = "@cf/cloudflare/clef-flash"   # or @cf/cloudflare/clef
    ```
-   Codes that the regexes cannot find (for example an all-lowercase password with no "password:" label) cannot be extracted on this path. Configure an LLM as the fallback provider if you want a second opinion when the decision model call fails.
+   A code or password the candidate regexes miss cannot be extracted on this path (for example a plain lowercase word used as a password with no "password:" label in front of it). Configure an LLM as the fallback provider if you want a second opinion when the decision model call fails.
 
    **Fallback provider (optional)**, used after the primary fails 3 retries:
    ```toml

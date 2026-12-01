@@ -52,6 +52,20 @@ describe("extractCandidates", () => {
     expect(values("Your temporary password: hunter2abc")).toContain("hunter2abc");
   });
 
+  it("finds passwords with symbols, mixed case, or only a label to go by", () => {
+    const values = (text: string) => extractCandidates(text).codes.map((c) => c.value);
+    expect(values("Your new password is Xy#9kL!2. Please change it.")).toContain("Xy#9kL!2");
+    expect(values("Sign in with the following: aB3dE9fG")).toContain("aB3dE9fG");
+    expect(values("Temporary password: correcthorse")).toContain("correcthorse");
+    expect(values("您的临时密码是tmp-9f3k2x，请尽快修改")).toContain("tmp-9f3k2x");
+    expect(values('Password: "s3cret!pw"')).toContain("s3cret!pw");
+  });
+
+  it("does not offer emails, paths, domains or versions as passwords", () => {
+    const text = "Contact user1@example.com, see docs/v2Guide, visit app2.Example.com, version 1.2.3b.";
+    expect(extractCandidates(text).codes).toEqual([]);
+  });
+
   it("does not treat ordinary words as codes", () => {
     expect(extractCandidates("This code is valid for ten minutes. HTTP and HTML.").codes).toEqual([]);
   });

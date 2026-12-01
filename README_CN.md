@@ -206,7 +206,7 @@ flowchart LR
    AI_API_FORMAT  = "decision"
    AI_MODEL       = "@cf/cloudflare/clef-flash"   # 或 @cf/cloudflare/clef
    ```
-   正则找不到的码（例如没有 "password:" 标签的全小写密码）在这条路径上无法提取。如果希望 decision model 调用失败时有兜底，可以把一个 LLM 配成备用模型。
+   候选正则漏掉的码或密码在这条路径上无法提取（例如前面没有 "password:" 之类标签、又是纯小写单词的密码）。如果希望 decision model 调用失败时有兜底，可以把一个 LLM 配成备用模型。
 
    **备用模型（可选）**，主模型失败重试 3 次后触发：
    ```toml
