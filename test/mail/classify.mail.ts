@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ProviderConfig } from "../../src/types";
-import { buildPrompt, callProvider, coerceCategory, extractJsonFromText } from "../../src/services/classify";
+import { classifyWithProvider } from "../../src/services/classify";
 import { isPromotionalEmail } from "../../src/services/mime";
 import { hasFixture, loadManifest, parseRawHeaders, readFixture } from "./helpers";
 
 /*
- * LLM 分类 eval (真实调用 AI provider, 花钱, 结果非严格确定):
+ * 分类 eval (真实调用 AI provider — LLM 或 decision model, 花钱, 结果非严格确定):
  *   EVAL_LLM=1 pnpm run test:eval          — 每个 fixture 跑 EVAL_RUNS 次 (默认 5)
  *   EVAL_RUNS=3 pnpm run test:eval         — 降低次数
  * provider 配置优先取环境变量 AI_*, 否则从 wrangler.toml [vars] 读。
@@ -52,20 +52,18 @@ describe.skipIf(!enabled)("LLM classification eval", () => {
         // 被头部过滤器拦下的邮件在生产中不会进 LLM, eval 也跳过
         if (isPromotionalEmail(parseRawHeaders(raw), raw)) return;
 
-        const prompt = buildPrompt(raw);
         const failures: string[] = [];
 
         for (let run = 1; run <= RUNS; run++) {
-          const response = await callProvider(config!, prompt);
-          const parsed = response ? extractJsonFromText(response) : null;
-          if (!parsed) {
+          const result = await classifyWithProvider(config!, raw);
+          if (!result) {
             failures.push(`run ${run}: provider/parse failure`);
             continue;
           }
 
-          const codeExist = parsed.codeExist === 1 ? 1 : 0;
-          const category = coerceCategory(parsed.category);
-          const code = typeof parsed.code === "string" ? parsed.code : "";
+          const codeExist = result.codeExist;
+          const category = result.category ?? "other";
+          const code = result.code ?? "";
           const summary = `run ${run}: codeExist=${codeExist} category=${category} code=${code.slice(0, 60)}`;
 
           if (codeExist !== expected.codeExist) {
