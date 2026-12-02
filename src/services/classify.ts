@@ -200,7 +200,7 @@ Please read the email and extract the following information:
 - "password_reset": resetting or changing a password
 - "account_security": account security notices (email/phone change confirmation, new device login alert, account recovery)
 - "payment": billing, receipts, payment confirmations
-- "other": anything else that still contains a code or link
+- "other": any other transactional email whose code or link the recipient needs to complete an action (invitation to accept, file-share access, order pickup code)
 
 Please provide the following information in JSON format:
 {
@@ -214,7 +214,17 @@ Please provide the following information in JSON format:
 If both a code and a link are present, include both in the 'code' field like this:
 "code": "code, link"
 
-If there is no code, clickable link, or this is an advertisement email, return:
+Set "codeExist" to 1 ONLY when the main purpose of the email is to deliver a code, link, or password that the recipient needs in order to complete a specific account action (log in, verify, sign up, reset, confirm a change, pay, accept an invitation). Judge by the purpose of the email, never by whether it merely contains a link: almost every email has buttons, footer links, and an unsubscribe link, and those do not count.
+
+Return "codeExist": 0 for engagement, marketing, and notification emails, even when they contain a prominent button or link. Examples:
+- practice / streak / "come back" / "we miss you" reminders from apps (e.g. a language-learning app warning that a streak is about to end)
+- newsletters, digests, weekly summaries, product updates, feature announcements, tips
+- promotions, discounts, coupons, sales, referral and upgrade offers (a coupon or promo code is NOT a verification code)
+- social notifications (new follower, friend activity, likes, comments, mentions)
+- surveys, feedback requests, event invitations, webinars
+- "open the app" / "view in browser" / "learn more" / "get started" links
+
+If there is no code or action link, or the email is one of the kinds above, return exactly:
 {
   "codeExist": 0
 }
