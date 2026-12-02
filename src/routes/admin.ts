@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../types";
 import { MAIL_CATEGORIES } from "../types";
 import { hashPassword } from "../services/auth";
+import rawMailRoutes from "./rawMails";
 
 const admin = new Hono<AppEnv>();
 
@@ -110,5 +111,9 @@ admin.delete("/grants/:id{[0-9]+}", async (c) => {
     .run();
   return c.json({ ok: true });
 });
+
+// ---------- 原始邮件 (含被过滤 / LLM 失败的) ----------
+
+admin.route("/raw-mails", rawMailRoutes);
 
 export default admin;

@@ -33,7 +33,18 @@ function normaliseBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, "");
 }
 
-export async function callProvider(config: ProviderConfig, prompt: string): Promise<string | null> {
+// onError: 可选, 把失败原因交给调用方 (handler 用它写 raw_mails.status_detail)
+export async function callProvider(
+  config: ProviderConfig,
+  prompt: string,
+  onError?: (message: string) => void,
+): Promise<string | null> {
+  const fail = (message: string): null => {
+    console.error(`[callProvider:${config.format}] ${message}`);
+    onError?.(`${config.model}: ${message}`);
+    return null;
+  };
+
   const base = normaliseBaseUrl(config.baseUrl);
   let endpoint: string;
   let body: unknown;
@@ -74,41 +85,42 @@ export async function callProvider(config: ProviderConfig, prompt: string): Prom
   try {
     response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body) });
   } catch (err) {
-    console.error(`[callProvider:${config.format}] fetch error:`, err);
-    return null;
+    return fail(`fetch error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   if (!response.ok) {
-    console.error(`[callProvider:${config.format}] HTTP ${response.status} ${response.statusText}`);
-    return null;
+    let snippet = "";
+    try {
+      snippet = (await response.text()).slice(0, 300);
+    } catch {
+      // ignore
+    }
+    return fail(`HTTP ${response.status} ${response.statusText}${snippet ? ` - ${snippet}` : ""}`);
   }
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch {
-    console.error(`[callProvider:${config.format}] failed to parse JSON response`);
-    return null;
+    return fail("failed to parse JSON response");
   }
 
+  let text: unknown = null;
   if (config.format === "openai") {
     const content = (payload as any)?.choices?.[0]?.message?.content;
-    if (typeof content === "string") return content;
-    if (Array.isArray(content)) {
+    if (typeof content === "string") {
+      text = content;
+    } else if (Array.isArray(content)) {
       const part = content.find((p: any) => p?.type === "text" && typeof p.text === "string");
-      return part?.text ?? null;
+      text = part?.text ?? null;
     }
-    return null;
+  } else if (config.format === "responses") {
+    text = (payload as any)?.output?.[0]?.content?.[0]?.text ?? (payload as any)?.output?.[0]?.text;
+  } else {
+    text = (payload as any)?.content?.[0]?.text;
   }
 
-  if (config.format === "responses") {
-    const text =
-      (payload as any)?.output?.[0]?.content?.[0]?.text ?? (payload as any)?.output?.[0]?.text;
-    return typeof text === "string" ? text : null;
-  }
-
-  const text = (payload as any)?.content?.[0]?.text;
-  return typeof text === "string" ? text : null;
+  return typeof text === "string" ? text : fail("response has no text content");
 }
 
 export function buildPrompt(rawEmail: string): string {
@@ -159,7 +171,14 @@ export function coerceCategory(value: unknown): MailCategory {
   return "other";
 }
 
-export async function extractMailInfo(env: Env, rawEmail: string): Promise<ExtractedMail | null> {
+// errors: 可选, 收集每次失败的原因 (返回 null 时调用方据此展示失败详情)
+export async function extractMailInfo(
+  env: Env,
+  rawEmail: string,
+  errors?: string[],
+): Promise<ExtractedMail | null> {
+  const onError = errors ? (message: string) => errors.push(message) : undefined;
+
   const primary: ProviderConfig = {
     baseUrl: env.AI_BASE_URL,
     apiKey: env.AI_API_KEY,
@@ -182,16 +201,20 @@ export async function extractMailInfo(env: Env, rawEmail: string): Promise<Extra
   let parsed: Record<string, unknown> | null = null;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    const text = await callProvider(primary, prompt);
+    const text = await callProvider(primary, prompt, onError);
     if (text) {
       parsed = extractJsonFromText(text);
       if (parsed) break;
+      onError?.(`${primary.model}: response is not valid JSON: ${text.slice(0, 200)}`);
     }
   }
 
   if (!parsed && fallback) {
-    const text = await callProvider(fallback, prompt);
-    if (text) parsed = extractJsonFromText(text);
+    const text = await callProvider(fallback, prompt, onError);
+    if (text) {
+      parsed = extractJsonFromText(text);
+      if (!parsed) onError?.(`${fallback.model}: response is not valid JSON: ${text.slice(0, 200)}`);
+    }
   }
 
   if (!parsed) return null;

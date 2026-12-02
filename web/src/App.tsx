@@ -7,9 +7,10 @@ import { LoginPage } from '@/pages/LoginPage';
 import { InboxPage } from '@/pages/InboxPage';
 import { KeysPage } from '@/pages/KeysPage';
 import { AdminPage } from '@/pages/AdminPage';
+import { UnprocessedPage } from '@/pages/UnprocessedPage';
 import { cn } from '@/lib/utils';
 
-type View = 'inbox' | 'keys' | 'admin';
+type View = 'inbox' | 'unprocessed' | 'keys' | 'admin';
 
 // OAuth 流程: /oauth/authorize 发现没登录会 302 到 /?returnTo=<原授权 URL>。
 // 登录成功后跳回去 (同站导航, Strict cookie 会带上)。只认站内的 authorize 路径。
@@ -77,6 +78,7 @@ function App(): JSX.Element {
 
 	const navItems: { view: View; label: string }[] = [
 		{ view: 'inbox', label: 'Inbox' },
+		...(user.role === 'admin' ? [{ view: 'unprocessed' as View, label: 'Unprocessed' }] : []),
 		{ view: 'keys', label: 'API Keys' },
 		...(user.role === 'admin' ? [{ view: 'admin' as View, label: 'Users & Access' }] : []),
 	];
@@ -106,7 +108,7 @@ function App(): JSX.Element {
 					</div>
 				</header>
 
-				<nav className="mb-6 inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground">
+				<nav className="mb-6 inline-flex h-9 max-w-full items-center justify-start overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground">
 					{navItems.map((item) => (
 						<button
 							key={item.view}
@@ -123,6 +125,7 @@ function App(): JSX.Element {
 				</nav>
 
 				{view === 'inbox' ? <InboxPage user={user} /> : null}
+				{view === 'unprocessed' && user.role === 'admin' ? <UnprocessedPage /> : null}
 				{view === 'keys' ? <KeysPage /> : null}
 				{view === 'admin' && user.role === 'admin' ? <AdminPage currentUser={user} /> : null}
 			</main>

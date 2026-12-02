@@ -31,6 +31,45 @@ export interface MailDetail extends MailListItem {
 	htmlBody?: string | null;
 }
 
+// /api/admin/raw-mails (admin only): 所有进来的原始邮件及其处理状态
+export type RawMailStatus = 'pending' | 'promotional' | 'no_code' | 'ai_failed' | 'error' | 'extracted' | 'unknown';
+
+export type RawMailFilter = 'unextracted' | 'all' | RawMailStatus;
+
+export interface RawMailListItem {
+	id: number;
+	messageId: string | null;
+	fromAddr: string | null;
+	toAddr: string | null;
+	subject: string | null;
+	createdAt: string | null;
+	status: RawMailStatus;
+	statusDetail: string | null;
+	codeMailId: number | null;
+}
+
+export interface RawMailListResponse {
+	page: number;
+	pageSize: number;
+	status: RawMailFilter;
+	total: number;
+	// 以 status 值为键 (不是筛选名); 缺失的键表示 0
+	statusCounts: Partial<Record<RawMailStatus, number>>;
+	items: RawMailListItem[];
+}
+
+export interface RawMailDetail extends RawMailListItem {
+	raw: string | null;
+	textBody: string | null;
+	htmlBody: string | null;
+}
+
+export interface ReprocessResult {
+	status: RawMailStatus;
+	detail: string | null;
+	codeMailId?: number;
+}
+
 export interface ApiKeyItem {
 	id: number;
 	name: string;

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import DOMPurify from 'dompurify';
 import { ArrowLeft, Copy, Inbox, RefreshCw, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { getJson, type MailDetail, type MailListResponse, type User } from '@/api';
@@ -9,14 +8,9 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { formatDate, toPreviewHtml } from '@/lib/mail';
 
 const PAGE_SIZE = 20;
-
-function formatDate(value: string | null): string {
-	if (!value) return '-';
-	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
 
 function codeAndLink(value: string | null): { code: string | null; link: string | null } {
 	if (!value) return { code: null, link: null };
@@ -27,38 +21,6 @@ function codeAndLink(value: string | null): { code: string | null; link: string 
 		return { code: beforeUrl || null, link };
 	}
 	return { code: value.trim() || null, link: null };
-}
-
-function toPreviewHtml(htmlBody: string, hideRemoteImages: boolean): string {
-	const sanitized = DOMPurify.sanitize(htmlBody, {
-		USE_PROFILES: { html: true },
-		FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
-		FORBID_ATTR: ['onerror', 'onload', 'onclick'],
-	});
-
-	const doc = new DOMParser().parseFromString(sanitized, 'text/html');
-	if (hideRemoteImages) {
-		doc.querySelectorAll('img').forEach((img) => img.remove());
-	}
-	doc.querySelectorAll('a').forEach((anchor) => {
-		anchor.setAttribute('target', '_blank');
-		anchor.setAttribute('rel', 'noopener noreferrer');
-	});
-
-	return `<!doctype html>
-<html>
-<head>
-	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<style>
-		body { margin: 0; padding: 20px; font-family: "Manrope", sans-serif; color: #e5e5e5; background: #000000; line-height: 1.5; }
-		a { color: #5fe0c0; }
-		pre { white-space: pre-wrap; word-break: break-word; }
-		img { max-width: 100%; height: auto; border-radius: 8px; }
-	</style>
-</head>
-<body>${doc.body.innerHTML}</body>
-</html>`;
 }
 
 function CopyChip({ value, label }: { value: string; label: string }): JSX.Element {
