@@ -1,10 +1,15 @@
 export type ApiFormat = "openai" | "responses" | "anthropic";
 
+// 思考 / 推理强度。未配置时一律按 "off" 处理。
+export const THINKING_EFFORTS = ["off", "low", "medium", "high"] as const;
+export type ThinkingEffort = (typeof THINKING_EFFORTS)[number];
+
 export interface ProviderConfig {
   baseUrl: string;
   apiKey: string;
   format: ApiFormat;
   model: string;
+  thinkingEffort?: ThinkingEffort; // 缺省 = "off"
 }
 
 export interface Env {
@@ -30,12 +35,14 @@ export interface Env {
   AI_API_KEY: string;
   AI_API_FORMAT: ApiFormat;
   AI_MODEL: string;
+  AI_THINKING_EFFORT?: string; // off | low | medium | high, 缺省 off
 
   // Fallback AI provider
   AI_FALLBACK_BASE_URL?: string;
   AI_FALLBACK_API_KEY?: string;
   AI_FALLBACK_API_FORMAT?: ApiFormat;
   AI_FALLBACK_MODEL?: string;
+  AI_FALLBACK_THINKING_EFFORT?: string; // off | low | medium | high, 缺省 off
 }
 
 export type Role = "admin" | "user";

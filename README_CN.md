@@ -167,6 +167,7 @@ flowchart LR
    AI_API_KEY     = "你的 API Key"
    AI_API_FORMAT  = "openai"
    AI_MODEL       = "gemini-2.0-flash"
+   # AI_THINKING_EFFORT = "off"   # 可选：off | low | medium | high（默认 off）
 
    [[d1_databases]]
    binding       = "DB"
@@ -204,7 +205,10 @@ flowchart LR
    # AI_FALLBACK_API_KEY    = "备用 API Key"
    # AI_FALLBACK_API_FORMAT = "openai"
    # AI_FALLBACK_MODEL      = "gpt-4o-mini"
+   # AI_FALLBACK_THINKING_EFFORT = "off"   # 可选，默认 off
    ```
+
+   **思考强度（可选）**：`AI_THINKING_EFFORT` = `off` | `low` | `medium` | `high`。不填即 `off`，提取验证码通常这样最合适（更快、更省）。`anthropic` 格式下 `off` 会显式关闭思考（新的 Claude 模型默认会思考），其他值开启对应强度的自适应思考；`openai` / `responses` 格式下作为 `reasoning_effort` / `reasoning.effort` 发送，`off` 时不发送。
 
    可选 Bark 配置：`barkTokens`、`barkUrl`。
 

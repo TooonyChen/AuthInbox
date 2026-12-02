@@ -167,6 +167,7 @@ flowchart LR
    AI_API_KEY     = "your-api-key"
    AI_API_FORMAT  = "openai"
    AI_MODEL       = "gemini-2.0-flash"
+   # AI_THINKING_EFFORT = "off"   # optional: off | low | medium | high (default off)
 
    [[d1_databases]]
    binding       = "DB"
@@ -202,7 +203,10 @@ flowchart LR
    # AI_FALLBACK_API_KEY    = "fallback-api-key"
    # AI_FALLBACK_API_FORMAT = "openai"
    # AI_FALLBACK_MODEL      = "gpt-4o-mini"
+   # AI_FALLBACK_THINKING_EFFORT = "off"   # optional, default off
    ```
+
+   **Thinking effort (optional)**: `AI_THINKING_EFFORT` = `off` | `low` | `medium` | `high`. Leaving it unset means `off`, which is usually the best fit for code extraction (faster and cheaper). For `anthropic`, `off` explicitly disables thinking (newer Claude models think by default) and other values enable adaptive thinking at that effort; for `openai` / `responses` the value is sent as `reasoning_effort` / `reasoning.effort` and omitted when `off`.
 
    Optional Bark config: `barkTokens`, `barkUrl`.
 

@@ -71,11 +71,19 @@ AI_MODEL = "gemini-2.0-flash"
 # Model ID to use, e.g. "gpt-4o-mini", "gemini-2.0-flash", "claude-3-5-haiku-20241022"
 # 模型 ID
 
-# --- Fallback AI provider (optional — remove all four lines to disable) ---
+AI_THINKING_EFFORT = "off"
+# Optional thinking / reasoning effort: off | low | medium | high. Unset = "off".
+#   anthropic  — off sends thinking: disabled; others send adaptive thinking + output_config.effort
+#   openai     — sends reasoning_effort (omitted when off)
+#   responses  — sends reasoning.effort (omitted when off)
+# 思考强度（可选）：off | low | medium | high，不填默认 off（关闭思考）
+
+# --- Fallback AI provider (optional — remove these lines to disable) ---
 # AI_FALLBACK_BASE_URL   = "https://api.openai.com"
 # AI_FALLBACK_API_KEY    = "your-fallback-api-key"
 # AI_FALLBACK_API_FORMAT = "openai"
 # AI_FALLBACK_MODEL      = "gpt-4o-mini"
+# AI_FALLBACK_THINKING_EFFORT = "off"   # optional, unset = off
 
 # Bind a D1 database. D1 is Cloudflare’s native serverless SQL database.
 # Docs: https://developers.cloudflare.com/workers/wrangler/configuration/#d1-databases

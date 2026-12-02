@@ -1,5 +1,5 @@
-import type { Env, ProviderConfig, MailCategory } from "../types";
-import { MAIL_CATEGORIES } from "../types";
+import type { Env, ProviderConfig, MailCategory, ThinkingEffort } from "../types";
+import { MAIL_CATEGORIES, THINKING_EFFORTS } from "../types";
 import { extractMailBodies, stripHtmlTags } from "./mime";
 
 /*
@@ -33,6 +33,61 @@ function normaliseBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, "");
 }
 
+// Anthropic: 关闭思考时输出只有一小段 JSON; 开启思考时思考 token 也计入 max_tokens, 需要留足空间。
+const ANTHROPIC_MAX_TOKENS = 1024;
+const ANTHROPIC_THINKING_MAX_TOKENS = 8192;
+
+// AI_THINKING_EFFORT 解析: 未填 / 空字符串 = off; 不认识的值也按 off 处理并打 warning。
+export function parseThinkingEffort(value: string | undefined, varName = "AI_THINKING_EFFORT"): ThinkingEffort {
+  const normalised = (value ?? "").trim().toLowerCase();
+  if (!normalised) return "off";
+  if ((THINKING_EFFORTS as readonly string[]).includes(normalised)) return normalised as ThinkingEffort;
+  console.warn(`[classify] invalid ${varName}="${value}", expected one of ${THINKING_EFFORTS.join(" | ")}; using "off"`);
+  return "off";
+}
+
+// 从各格式的响应里取出模型的文本输出。
+// 开启思考 / 推理后, 文本前面会有 thinking (Anthropic) 或 reasoning (Responses) 块, 不能只看第 0 个。
+function extractResponseText(format: ProviderConfig["format"], payload: any): unknown {
+  if (format === "openai") {
+    const content = payload?.choices?.[0]?.message?.content;
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+      return content.find((p: any) => p?.type === "text" && typeof p.text === "string")?.text ?? null;
+    }
+    return null;
+  }
+
+  if (format === "responses") {
+    if (typeof payload?.output_text === "string") return payload.output_text;
+    const output: any[] = Array.isArray(payload?.output) ? payload.output : [];
+    for (const item of output) {
+      if (item?.type !== "message" || !Array.isArray(item.content)) continue;
+      const part = item.content.find((p: any) => p?.type === "output_text" && typeof p.text === "string");
+      if (part) return part.text;
+    }
+    // 兼容只返回简化结构的 Responses 兼容实现
+    return output[0]?.content?.[0]?.text ?? output[0]?.text ?? null;
+  }
+
+  const blocks: any[] = Array.isArray(payload?.content) ? payload.content : [];
+  const texts = blocks.filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text as string);
+  return texts.length ? texts.join("") : null;
+}
+
+// 取不到文本时给 status_detail 留点线索 (stop_reason / 返回了哪些块)
+function describeEmptyResponse(format: ProviderConfig["format"], payload: any): string {
+  if (format === "anthropic") {
+    const types = Array.isArray(payload?.content) ? payload.content.map((b: any) => b?.type).join(",") : "none";
+    return `stop_reason=${payload?.stop_reason ?? "?"}, blocks=[${types}]`;
+  }
+  if (format === "responses") {
+    const types = Array.isArray(payload?.output) ? payload.output.map((o: any) => o?.type).join(",") : "none";
+    return `status=${payload?.status ?? "?"}, output=[${types}]`;
+  }
+  return `finish_reason=${payload?.choices?.[0]?.finish_reason ?? "?"}`;
+}
+
 // onError: 可选, 把失败原因交给调用方 (handler 用它写 raw_mails.status_detail)
 export async function callProvider(
   config: ProviderConfig,
@@ -46,8 +101,9 @@ export async function callProvider(
   };
 
   const base = normaliseBaseUrl(config.baseUrl);
+  const effort: ThinkingEffort = config.thinkingEffort ?? "off";
   let endpoint: string;
-  let body: unknown;
+  let body: Record<string, unknown>;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
 
   if (config.format === "openai") {
@@ -62,6 +118,8 @@ export async function callProvider(
         { role: "user", content: prompt },
       ],
     };
+    // off 时不发推理参数: 很多 OpenAI 兼容模型不认识 reasoning_effort, 发了会 400
+    if (effort !== "off") body.reasoning_effort = effort;
   } else if (config.format === "responses") {
     endpoint = `${base}/v1/responses`;
     headers["Authorization"] = `Bearer ${config.apiKey}`;
@@ -70,15 +128,27 @@ export async function callProvider(
       input: [{ role: "user", content: prompt }],
       text: { format: { type: "json_object" } },
     };
+    if (effort !== "off") body.reasoning = { effort };
   } else {
     endpoint = `${base}/v1/messages`;
     headers["x-api-key"] = config.apiKey;
     headers["anthropic-version"] = "2023-06-01";
-    body = {
-      model: config.model,
-      max_tokens: 1024,
-      messages: [{ role: "user", content: prompt }],
-    };
+    body =
+      effort === "off"
+        ? {
+            model: config.model,
+            max_tokens: ANTHROPIC_MAX_TOKENS,
+            // 新模型 (如 Haiku 5.5) 默认会思考, 必须显式关闭
+            thinking: { type: "disabled" },
+            messages: [{ role: "user", content: prompt }],
+          }
+        : {
+            model: config.model,
+            max_tokens: ANTHROPIC_THINKING_MAX_TOKENS,
+            thinking: { type: "adaptive" },
+            output_config: { effort },
+            messages: [{ role: "user", content: prompt }],
+          };
   }
 
   let response: Response;
@@ -105,22 +175,10 @@ export async function callProvider(
     return fail("failed to parse JSON response");
   }
 
-  let text: unknown = null;
-  if (config.format === "openai") {
-    const content = (payload as any)?.choices?.[0]?.message?.content;
-    if (typeof content === "string") {
-      text = content;
-    } else if (Array.isArray(content)) {
-      const part = content.find((p: any) => p?.type === "text" && typeof p.text === "string");
-      text = part?.text ?? null;
-    }
-  } else if (config.format === "responses") {
-    text = (payload as any)?.output?.[0]?.content?.[0]?.text ?? (payload as any)?.output?.[0]?.text;
-  } else {
-    text = (payload as any)?.content?.[0]?.text;
-  }
-
-  return typeof text === "string" ? text : fail("response has no text content");
+  const text = extractResponseText(config.format, payload);
+  return typeof text === "string" && text.trim()
+    ? text
+    : fail(`response has no text content (${describeEmptyResponse(config.format, payload)})`);
 }
 
 export function buildPrompt(rawEmail: string): string {
@@ -184,6 +242,7 @@ export async function extractMailInfo(
     apiKey: env.AI_API_KEY,
     format: env.AI_API_FORMAT ?? "openai",
     model: env.AI_MODEL,
+    thinkingEffort: parseThinkingEffort(env.AI_THINKING_EFFORT),
   };
 
   const fallback: ProviderConfig | null =
@@ -193,6 +252,7 @@ export async function extractMailInfo(
           apiKey: env.AI_FALLBACK_API_KEY,
           format: env.AI_FALLBACK_API_FORMAT ?? "openai",
           model: env.AI_FALLBACK_MODEL,
+          thinkingEffort: parseThinkingEffort(env.AI_FALLBACK_THINKING_EFFORT, "AI_FALLBACK_THINKING_EFFORT"),
         }
       : null;
 

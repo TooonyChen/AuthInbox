@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ProviderConfig } from "../../src/types";
-import { buildPrompt, callProvider, coerceCategory, extractJsonFromText } from "../../src/services/classify";
+import {
+  buildPrompt,
+  callProvider,
+  coerceCategory,
+  extractJsonFromText,
+  parseThinkingEffort,
+} from "../../src/services/classify";
 import { isPromotionalEmail } from "../../src/services/mime";
 import { hasFixture, loadManifest, parseRawHeaders, readFixture } from "./helpers";
 
@@ -23,6 +29,7 @@ function loadProviderConfig(): ProviderConfig {
     apiKey: process.env.AI_API_KEY,
     format: process.env.AI_API_FORMAT,
     model: process.env.AI_MODEL,
+    thinkingEffort: parseThinkingEffort(process.env.AI_THINKING_EFFORT),
   };
   if (fromEnv.baseUrl && fromEnv.apiKey && fromEnv.format && fromEnv.model) {
     return fromEnv as ProviderConfig;
@@ -35,6 +42,7 @@ function loadProviderConfig(): ProviderConfig {
     apiKey: grab("AI_API_KEY"),
     format: grab("AI_API_FORMAT") as ProviderConfig["format"],
     model: grab("AI_MODEL"),
+    thinkingEffort: parseThinkingEffort(grab("AI_THINKING_EFFORT")),
   };
 }
 

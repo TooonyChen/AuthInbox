@@ -36,6 +36,7 @@ pnpm run test:eval         # live LLM classification eval on fixtures (costs API
 Required: `AI_BASE_URL`, `AI_API_KEY`, `AI_API_FORMAT` (`openai`|`responses`|`anthropic`), `AI_MODEL`, `JWT_SECRET` (Cloudflare secret, signs session JWTs; local dev reads it from gitignored `.dev.vars`).
 Optional binding: `OAUTH_KV` KV namespace (name mandated by `workers-oauth-provider`; stores OAuth tokens/grants/clients). Present → OAuth enabled on `/mcp`; absent → OAuth fully bypassed, `/mcp` accepts `aik_` keys only and `/oauth/*` returns 404.
 Optional fallback: `AI_FALLBACK_BASE_URL`, `AI_FALLBACK_API_KEY`, `AI_FALLBACK_API_FORMAT`, `AI_FALLBACK_MODEL` (all four or none).
+Optional thinking effort: `AI_THINKING_EFFORT` / `AI_FALLBACK_THINKING_EFFORT` = `off`|`low`|`medium`|`high` (unset or invalid → `off`; Anthropic `off` sends `thinking: disabled`, OpenAI formats omit the reasoning field).
 Optional Bark push: `UseBark`, `barkUrl`, `barkTokens`.
 
 ## Frontend Component Rules

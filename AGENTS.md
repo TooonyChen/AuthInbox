@@ -74,11 +74,13 @@ The AI layer uses a single unified function `callProvider(config: ProviderConfig
 | `AI_API_KEY` | ✅ | API key (use Secret in production) |
 | `AI_API_FORMAT` | ✅ | `openai` \| `responses` \| `anthropic` |
 | `AI_MODEL` | ✅ | Model ID |
+| `AI_THINKING_EFFORT` | optional | `off` \| `low` \| `medium` \| `high`; unset or invalid = `off` |
 | `JWT_SECRET` | ✅ (Secret) | Session JWT signing key |
 | `AI_FALLBACK_BASE_URL` | optional | Fallback provider base URL |
 | `AI_FALLBACK_API_KEY` | optional | Fallback API key |
 | `AI_FALLBACK_API_FORMAT` | optional | Fallback format |
 | `AI_FALLBACK_MODEL` | optional | Fallback model ID |
+| `AI_FALLBACK_THINKING_EFFORT` | optional | Fallback thinking effort, same values; unset = `off` |
 | `UseBark` / `barkUrl` / `barkTokens` | optional | Bark iOS push |
 
 Fallback is only active when all four `AI_FALLBACK_*` vars are set. Primary retries 3× before fallback is attempted (1×).
@@ -86,7 +88,12 @@ Fallback is only active when all four `AI_FALLBACK_*` vars are set. Primary retr
 **Format → endpoint mapping:**
 - `openai` → `POST /v1/chat/completions` (OpenAI, Gemini OpenAI-compat, DeepSeek, Groq, …)
 - `responses` → `POST /v1/responses` (OpenAI Responses API)
-- `anthropic` → `POST /v1/messages` (Anthropic Claude direct; sends `anthropic-version: 2023-06-01`, `max_tokens: 1024`)
+- `anthropic` → `POST /v1/messages` (Anthropic Claude direct; sends `anthropic-version: 2023-06-01`)
+
+**Thinking effort → request mapping** (`parseThinkingEffort()` + `callProvider()`):
+- `anthropic`: `off` → `thinking: { type: "disabled" }`, `max_tokens: 1024` (newer models such as Haiku 5.5 think by default, so off must be explicit); `low`/`medium`/`high` → `thinking: { type: "adaptive" }` + `output_config: { effort }`, `max_tokens: 8192`.
+- `openai`: `reasoning_effort`; `responses`: `reasoning: { effort }`. Both omit the field when `off`, because many OpenAI-compatible models reject it.
+- Response parsing must skip non-text blocks (Anthropic `thinking`, Responses `reasoning`); never read only the first content block.
 
 ## Coding Style
 
